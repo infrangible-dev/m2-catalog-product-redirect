@@ -2,157 +2,79 @@
 
 declare(strict_types=1);
 
-namespace Infrangible\CatalogProductRedirect\Plugin\Catalog\Controller\Product;
-
-use Infrangible\Core\Helper\Attribute;
-use Infrangible\Core\Helper\Database;
-use Infrangible\Core\Helper\Stores;
-use Magento\Catalog\Api\ProductRepositoryInterface;
-use Magento\Catalog\Model\Product;
-use Magento\Catalog\Model\Product\Attribute\Source\Status;
-use Magento\Framework\App\Request\Http;
-use Magento\Framework\Controller\Result\Forward;
-use Magento\Framework\Controller\Result\Redirect;
-use Magento\Framework\Controller\ResultFactory;
-use Magento\Framework\Exception\NoSuchEntityException;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2024 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+namespace Infrangible\CatalogProductRedirect\Plugin\Catalog\Controller\Product;
+
+use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductRedirect\Block\Identities;
+use Infrangible\CatalogProductRedirect\Model\Redirect\Resolver;
+use Magento\Catalog\Controller\Product\View as Subject;
+use Magento\Framework\Controller\Result\RedirectFactory;
+use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\View\Result\Page;
+
+/**
+ * Sends visitors of disabled and out-of-stock products to the replacement or shows it under the same address.
  */
 class View
 {
-    /** @var ProductRepositoryInterface */
-    protected $productRepository;
-
-    /** @var Stores */
-    protected $storeHelper;
-
-    /*** @var ResultFactory */
-    protected $resultFactory;
-
-    /** @var Attribute */
-    private $attributeHelper;
-
-    /** @var Database */
-    private $databaseHelper;
-
     /**
-     * @param ProductRepositoryInterface $productRepository
-     * @param Stores                     $storeHelper
-     * @param ResultFactory              $resultFactory
-     * @param Attribute                  $attributeHelper
-     * @param Database                   $databaseHelper
+     * @param Resolver $resolver
+     * @param RedirectFactory $redirectFactory
+     * @param Variables $variables
      */
     public function __construct(
-        ProductRepositoryInterface $productRepository,
-        Stores $storeHelper,
-        ResultFactory $resultFactory,
-        Attribute $attributeHelper,
-        Database $databaseHelper
+        protected Resolver $resolver,
+        protected RedirectFactory $redirectFactory,
+        protected Variables $variables
     ) {
-        $this->productRepository = $productRepository;
-        $this->storeHelper = $storeHelper;
-        $this->resultFactory = $resultFactory;
-        $this->attributeHelper = $attributeHelper;
-        $this->databaseHelper = $databaseHelper;
     }
 
     /**
-     * @return Forward|Redirect
+     * Redirects to the replacement or replaces the product of the request.
+     *
+     * @param Subject $subject
+     * @param callable $proceed
+     *
+     * @return ResultInterface|null null, if Magento already sent the response itself
+     * @phpstan-param callable(): (ResultInterface|null) $proceed
      * @throws NoSuchEntityException
-     * @throws \Exception
      */
-    public function aroundExecute(\Magento\Catalog\Controller\Product\View $subject, callable $proceed)
+    public function aroundExecute(Subject $subject, callable $proceed): ?ResultInterface
     {
-        $dbAdapter = $this->databaseHelper->getDefaultConnection();
-
-        /** @var Http $request */
         $request = $subject->getRequest();
+        $requestedId = $request->getParam('id');
+        $productId = is_numeric($requestedId) ? $this->variables->intValue($requestedId) : 0;
+        $target = $productId > 0 ? $this->resolver->resolve($productId) : null;
 
-        $productId = (int) $request->getParam('id');
-        $storeId = $this->storeHelper->getStore()->getId();
-        if (!is_int($storeId)) {
-            $storeId = (int) $storeId;
+        if ($target === null) {
+            return $proceed();
         }
 
-        /** @var Product $product */
-        $product = $this->productRepository->getById($productId, false, $storeId);
-
-        $status = $product->getStatus();
-        $isInStock = $product->isAvailable();
-
-        if ($status == Status::STATUS_DISABLED) {
-            $httpResponseCode = $this->attributeHelper->getAttributeValue(
-                $dbAdapter,
-                Product::ENTITY,
-                'redirect_disabled',
-                $productId,
-                $storeId,
-                false
-            );
-
-            $redirectProductId = $this->attributeHelper->getAttributeValue(
-                $dbAdapter,
-                Product::ENTITY,
-                'redirect_disabled_product_id',
-                $productId,
-                $storeId
-            );
-
-            if ($httpResponseCode == 1) {
-                $request->setParam('id', $redirectProductId);
-            } elseif ($httpResponseCode > 1) {
-                /** @var Product $redirectProduct */
-                $redirectProduct = $this->productRepository->getById($redirectProductId, false, $storeId);
-
-                /** @var Redirect $resultRedirect */
-                $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
-
-                $redirectUrl = $redirectProduct->getProductUrl();
-
-                $resultRedirect->setUrl($redirectUrl);
-                $resultRedirect->setHttpResponseCode($httpResponseCode);
-
-                return $resultRedirect;
-            }
-        } elseif (!$isInStock) {
-            $httpResponseCode = $this->attributeHelper->getAttributeValue(
-                $dbAdapter,
-                Product::ENTITY,
-                'redirect_out_of_stock',
-                $productId,
-                $storeId,
-                false
-            );
-
-            $redirectProductId = $this->attributeHelper->getAttributeValue(
-                $dbAdapter,
-                Product::ENTITY,
-                'redirect_out_of_stock_product_id',
-                $productId,
-                $storeId
-            );
-
-            if ($httpResponseCode == 1) {
-                $request->setParam('id', $redirectProductId);
-            } elseif ($httpResponseCode > 1) {
-                /** @var Product $redirectProduct */
-                $redirectProduct = $this->productRepository->getById($redirectProductId, false, $storeId);
-
-                /** @var Redirect $resultRedirect */
-                $resultRedirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
-
-                $redirectUrl = $redirectProduct->getProductUrl();
-
-                $resultRedirect->setUrl($redirectUrl);
-                $resultRedirect->setHttpResponseCode($httpResponseCode);
-
-                return $resultRedirect;
-            }
+        if (! $target->isInternal()) {
+            return $this->redirectFactory->create()
+                ->setUrl($target->getProduct()->getProductUrl())
+                ->setHttpResponseCode($target->getType());
         }
 
-        return $proceed();
+        $request->setParams(['id' => $this->variables->intValue($target->getProduct()->getId())]);
+
+        $result = $proceed();
+
+        if ($result instanceof Page) {
+            $result->getLayout()->createBlock(
+                Identities::class,
+                'infrangible.catalog.product.redirect.identities',
+                ['data' => [Identities::PRODUCT_ID => $productId]]
+            );
+        }
+
+        return $result;
     }
 }
