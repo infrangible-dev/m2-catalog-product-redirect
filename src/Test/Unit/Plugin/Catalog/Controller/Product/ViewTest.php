@@ -20,7 +20,7 @@ use Magento\Catalog\Model\Product;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\Result\RedirectFactory;
-use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\View\LayoutInterface;
 use Magento\Framework\View\Result\Page;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +34,7 @@ class ViewTest extends TestCase
      * Without a replacement, Magento shows the product itself.
      *
      * @return void
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     public function testProductWithoutReplacement(): void
     {
@@ -50,7 +50,7 @@ class ViewTest extends TestCase
      * An address without a valid ID is left to Magento.
      *
      * @return void
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     public function testInvalidId(): void
     {
@@ -66,7 +66,7 @@ class ViewTest extends TestCase
      * Visitors are redirected to the address of the replacement with the status of the type.
      *
      * @return void
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     public function testRedirect(): void
     {
@@ -84,7 +84,7 @@ class ViewTest extends TestCase
      * The replacement is shown under the same address, and the page gets the cache tag of the original product.
      *
      * @return void
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     public function testInternal(): void
     {
