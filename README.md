@@ -22,6 +22,22 @@ Types of redirects:
 - "Permanent": redirect with the HTTP status 301.
 - "Temporary": redirect with the HTTP status 302.
 
+### Disabled products without replacement
+
+Entering a replacement for every disabled product is a lot of work. Under Stores > Configuration > Infrangible Solutions >
+Product Redirect, the module can search for a similar product instead, per store view:
+
+| Setting          | Meaning                                                                       |
+|------------------|-------------------------------------------------------------------------------|
+| Redirect         | Type of the redirect. "None" (default) turns the search off                   |
+| First Attribute  | Products with the same value are similar, for example the same series or brand |
+| Second Attribute | Narrows the selection down, if there are products with the same value          |
+| Third Attribute  | Narrows it down further                                                       |
+
+Visitors get to the newest of these products that is in stock. The search is used for all disabled products without a
+usable replacement, also for those with the type "None". Without a similar product in stock, the page "404 Not Found" is
+shown as usual.
+
 ## Behavior
 
 - A replacement is only used if visitors can open it: it has to be enabled, visible and assigned to the website.

@@ -15,6 +15,7 @@ use Infrangible\CatalogProductRedirect\Model\Config\Source\Type;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\StoreManagerInterface;
 
@@ -28,12 +29,14 @@ class Resolver
      * @param StoreManagerInterface $storeManager
      * @param TargetFactory $targetFactory
      * @param Variables $variables
+     * @param Fallback $fallback
      */
     public function __construct(
         protected ProductRepositoryInterface $productRepository,
         protected StoreManagerInterface $storeManager,
         protected TargetFactory $targetFactory,
-        protected Variables $variables
+        protected Variables $variables,
+        protected Fallback $fallback
     ) {
     }
 
@@ -46,7 +49,7 @@ class Resolver
      * @param int $productId
      *
      * @return Target|null null, if the product has no usable replacement or does not need one
-     * @throws NoSuchEntityException if the current store does not exist
+     * @throws LocalizedException
      */
     public function resolve(int $productId): ?Target
     {
@@ -62,7 +65,7 @@ class Resolver
      * @param int[] $visitedIds products that were already looked at, to end at products pointing at each other
      *
      * @return Target|null
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     protected function resolveProduct(Product $product, array $visitedIds): ?Target
     {
@@ -72,6 +75,22 @@ class Resolver
             return null;
         }
 
+        return $this->resolveReplacement($product, $condition, $visitedIds) ??
+            ($condition === 'redirect_disabled' ? $this->resolveFallback($product) : null);
+    }
+
+    /**
+     * Returns the product to show according to the attributes of the product.
+     *
+     * @param Product $product
+     * @param string $condition
+     * @param int[] $visitedIds
+     *
+     * @return Target|null
+     * @throws LocalizedException
+     */
+    protected function resolveReplacement(Product $product, string $condition, array $visitedIds): ?Target
+    {
         $type = $this->getNumber($product, $condition);
         $replacementId = $this->getNumber($product, $condition . '_product_id');
 
@@ -94,6 +113,35 @@ class Resolver
         }
 
         return $this->canShow($replacement) ? $this->createTarget($type, $replacement) : null;
+    }
+
+    /**
+     * Returns the newest similar product in stock, if the settings allow it.
+     *
+     * Products in stock are never redirected themselves, so this cannot cause endless redirects.
+     *
+     * @param Product $product
+     *
+     * @return Target|null
+     * @throws LocalizedException
+     */
+    protected function resolveFallback(Product $product): ?Target
+    {
+        $type = $this->fallback->getType();
+
+        if ($type === Type::TYPE_NONE) {
+            return null;
+        }
+
+        foreach ($this->fallback->getProductIds($product) as $productId) {
+            $replacement = $this->loadProduct($productId);
+
+            if ($replacement !== null && $this->getCondition($replacement) === null && $this->canShow($replacement)) {
+                return $this->createTarget($type, $replacement);
+            }
+        }
+
+        return null;
     }
 
     /**

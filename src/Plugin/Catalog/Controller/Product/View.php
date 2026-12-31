@@ -16,7 +16,7 @@ use Infrangible\CatalogProductRedirect\Model\Redirect\Resolver;
 use Magento\Catalog\Controller\Product\View as Subject;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Controller\ResultInterface;
-use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\View\Result\Page;
 
 /**
@@ -44,7 +44,7 @@ class View
      *
      * @return ResultInterface|null null, if Magento already sent the response itself
      * @phpstan-param callable(): (ResultInterface|null) $proceed
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      */
     public function aroundExecute(Subject $subject, callable $proceed): ?ResultInterface
     {
