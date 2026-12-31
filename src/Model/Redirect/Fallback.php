@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpDeprecationInspection The replacement needs the modules of Multi-Source Inventory. */
 
 declare(strict_types=1);
 
