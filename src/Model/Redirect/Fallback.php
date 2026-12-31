@@ -17,6 +17,7 @@ use Infrangible\Core\Helper\Stores;
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magento\CatalogInventory\Model\ResourceModel\Stock\Status as StockStatus;
 use Magento\Eav\Model\Config;
 use Magento\Eav\Model\Entity\Attribute\AbstractAttribute;
 use Magento\Framework\DB\Select;
@@ -39,13 +40,15 @@ class Fallback
      * @param Visibility $visibility
      * @param Config $eavConfig
      * @param Variables $variables
+     * @param StockStatus $stockStatus
      */
     public function __construct(
         protected Stores $storeHelper,
         protected CollectionFactory $collectionFactory,
         protected Visibility $visibility,
         protected Config $eavConfig,
-        protected Variables $variables
+        protected Variables $variables,
+        protected StockStatus $stockStatus
     ) {
     }
 
@@ -155,6 +158,9 @@ class Fallback
         foreach ($conditions as [$code, $condition]) {
             $collection->addAttributeToFilter($code, $condition);
         }
+
+        // otherwise, an attribute could leave only products that are sold out
+        $this->stockStatus->addStockDataToCollection($collection, true);
 
         // getAllIds() would ignore the order
         $select = $collection->getSelect();
