@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- Disabled products without a usable replacement can lead to the newest similar product in stock. Up to three attributes
+  determine which products are similar. Turned off by default: Stores > Configuration > Infrangible Solutions > Product
+  Redirect.
+
 ## 2.0.0
 
 ### Breaking changes

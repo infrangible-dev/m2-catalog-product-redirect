@@ -11,11 +11,13 @@ declare(strict_types=1);
 namespace Infrangible\CatalogProductRedirect\Test\Unit\Model\Redirect;
 
 use FeWeDev\Base\Variables;
+use Infrangible\CatalogProductRedirect\Model\Redirect\Fallback;
 use Infrangible\CatalogProductRedirect\Model\Redirect\Resolver;
 use Infrangible\CatalogProductRedirect\Model\Redirect\Target;
 use Infrangible\CatalogProductRedirect\Model\Redirect\TargetFactory;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
@@ -40,7 +42,7 @@ class ResolverTest extends TestCase
      * @phpstan-param array{int, int}|null $expected
      *
      * @return void
-     * @throws NoSuchEntityException
+     * @throws LocalizedException
      * @dataProvider getCases
      */
     #[DataProvider('getCases')]
@@ -102,14 +104,70 @@ class ResolverTest extends TestCase
     }
 
     /**
+     * Disabled products without a usable replacement lead to the first similar product in stock.
+     *
+     * @param array $products
+     * @param int $type
+     * @param array|null $expected type of the redirect and ID of the product
+     *
+     * @phpstan-param array<int, array{string, string|null, string|null}> $products
+     * @phpstan-param array{int, int}|null $expected
+     *
+     * @return void
+     * @throws LocalizedException
+     * @dataProvider getFallbackCases
+     */
+    #[DataProvider('getFallbackCases')]
+    public function testFallback(array $products, int $type, ?array $expected): void
+    {
+        $target = $this->createResolver($products, $type, [5, 6, 7, 8])->resolve(1);
+
+        $this->assertSame(
+            $expected,
+            $target === null ? null : [$target->getType(), $target->getProduct()->getId()]
+        );
+    }
+
+    /**
+     * Returns the cases with similar products: 5 is missing, 6 is out of stock.
+     *
+     * @return array
+     * @phpstan-return array<
+     *     string,
+     *     array{array<int, array{string, string|null, string|null}>, int, array{int, int}|null}
+     * >
+     */
+    public static function getFallbackCases(): array
+    {
+        $similar = [6 => ['o', null, null], 7 => ['a', null, null], 8 => ['a', null, null]];
+
+        return [
+            'without replacement'  => [[1 => ['d', null, null]] + $similar, 301, [301, 7]],
+            'turned off'           => [[1 => ['d', null, null]] + $similar, 0, null],
+            'own replacement'      => [[1 => ['d', '302', '8']] + $similar, 301, [302, 8]],
+            'missing replacement'  => [[1 => ['d', '302', '9']] + $similar, 301, [301, 7]],
+            'disabled replacement' => [
+                [1 => ['d', '302', '2'], 2 => ['d', null, null]] + $similar,
+                301,
+                [302, 7]
+            ],
+            'out of stock'         => [[1 => ['o', null, null]] + $similar, 301, null],
+            'nothing in stock'     => [[1 => ['d', null, null], 6 => ['o', null, null]], 301, null]
+        ];
+    }
+
+    /**
      * Creates the resolver for the products.
      *
      * @param array $products
+     * @param int $fallbackType
+     * @param int[] $similarIds
+     *
      * @phpstan-param array<int, array{string, string|null, string|null}> $products
      *
      * @return Resolver
      */
-    private function createResolver(array $products): Resolver
+    private function createResolver(array $products, int $fallbackType = 0, array $similarIds = []): Resolver
     {
         $models = [];
 
@@ -135,7 +193,11 @@ class ResolverTest extends TestCase
             fn(array $data): Target => new Target($data['type'], $data['product'])
         );
 
-        return new Resolver($productRepository, $storeManager, $targetFactory, new Variables());
+        $fallback = $this->createStub(Fallback::class);
+        $fallback->method('getType')->willReturn($fallbackType);
+        $fallback->method('getProductIds')->willReturn($similarIds);
+
+        return new Resolver($productRepository, $storeManager, $targetFactory, new Variables(), $fallback);
     }
 
     /**

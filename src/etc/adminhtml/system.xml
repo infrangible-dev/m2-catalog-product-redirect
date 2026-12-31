@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+
+<!--
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="infrangible_catalogproductredirect" translate="label" type="text" sortOrder="1220" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Product Redirect</label>
+            <tab>infrangible</tab>
+            <resource>Infrangible_CatalogProductRedirect::config_infrangible_catalogproductredirect</resource>
+            <group id="disabled" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Disabled Products Without Replacement</label>
+                <comment>A similar product is searched for if the product has no usable replacement of its own.</comment>
+                <field id="type" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Redirect</label>
+                    <source_model>Infrangible\CatalogProductRedirect\Model\Config\Source\Type</source_model>
+                </field>
+                <field id="attribute_id1" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>First Attribute</label>
+                    <comment>Visitors get to the newest product in stock with the same value.</comment>
+                    <source_model>Infrangible\Core\Model\Config\Source\Attribute\Product</source_model>
+                    <depends>
+                        <field id="type" negative="1">0</field>
+                    </depends>
+                </field>
+                <field id="attribute_id2" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Second Attribute</label>
+                    <comment>Is only considered if there are products that also have the same value here.</comment>
+                    <source_model>Infrangible\Core\Model\Config\Source\Attribute\Product</source_model>
+                    <depends>
+                        <field id="type" negative="1">0</field>
+                    </depends>
+                </field>
+                <field id="attribute_id3" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Third Attribute</label>
+                    <comment>Is only considered if there are products that also have the same value here.</comment>
+                    <source_model>Infrangible\Core\Model\Config\Source\Attribute\Product</source_model>
+                    <depends>
+                        <field id="type" negative="1">0</field>
+                    </depends>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
